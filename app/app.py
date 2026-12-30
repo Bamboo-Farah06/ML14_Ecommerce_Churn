@@ -280,11 +280,11 @@ with tab_du_doan:
             )
 
             Country = st.text_input(
-                "Quốc gia", value="Vietnam"
+                "Quốc gia", value="Australia"
             )
 
             City = st.text_input(
-                "Thành phố", value="Ho Chi Minh City"
+                "Thành phố", value="Adelaide"
             )
 
             Membership_Years = st.number_input(
@@ -431,6 +431,68 @@ with tab_du_doan:
 
         df = pd.DataFrame([du_lieu])
 
+        # Kiểm tra dữ liệu trước khi đưa vào mô hình.
+        canh_bao = []
+
+        if not 0 <= Age <= 100:
+            canh_bao.append("Tuổi phải nằm trong khoảng 0–100.")
+        if Membership_Years < 0:
+            canh_bao.append("Số năm thành viên không được âm.")
+
+        cac_truong_khong_am = {
+            "Login_Frequency": Login_Frequency,
+            "Session_Duration_Avg": Session_Duration_Avg,
+            "Pages_Per_Session": Pages_Per_Session,
+            "Wishlist_Items": Wishlist_Items,
+            "Total_Purchases": Total_Purchases,
+            "Days_Since_Last_Purchase": Days_Since_Last_Purchase,
+            "Customer_Service_Calls": Customer_Service_Calls,
+            "Product_Reviews_Written": Product_Reviews_Written,
+            "Social_Media_Engagement_Score": Social_Media_Engagement_Score,
+            "Mobile_App_Usage": Mobile_App_Usage,
+            "Payment_Method_Diversity": Payment_Method_Diversity,
+            "Lifetime_Value": Lifetime_Value,
+            "Credit_Balance": Credit_Balance,
+            "Average_Order_Value": Average_Order_Value,
+        }
+        for ten_cot, gia_tri in cac_truong_khong_am.items():
+            if gia_tri < 0:
+                canh_bao.append(f"{ten_cot} không được âm.")
+
+        cac_ty_le = {
+            "Cart_Abandonment_Rate": Cart_Abandonment_Rate,
+            "Discount_Usage_Rate": Discount_Usage_Rate,
+            "Returns_Rate": Returns_Rate,
+            "Email_Open_Rate": Email_Open_Rate,
+        }
+        for ten_cot, gia_tri in cac_ty_le.items():
+            if not 0 <= gia_tri <= 100:
+                canh_bao.append(f"{ten_cot} phải nằm trong khoảng 0–100.")
+
+        # Ngăn dự đoán với cặp Country–City chưa có trong dữ liệu huấn luyện.
+        if DUONG_DAN_DATA.exists():
+            try:
+                danh_muc = pd.read_csv(DUONG_DAN_DATA, usecols=["Country", "City"])
+                cap_quoc_gia_thanh_pho = set(
+                    zip(
+                        danh_muc["Country"].dropna().astype(str),
+                        danh_muc["City"].dropna().astype(str)
+                    )
+                )
+                if (str(Country), str(City)) not in cap_quoc_gia_thanh_pho:
+                    canh_bao.append(
+                        "Cặp Quốc gia–Thành phố này không có trong dữ liệu huấn luyện. "
+                        "Hãy nhập một cặp đã xuất hiện trong dataset."
+                    )
+            except Exception as e:
+                canh_bao.append(f"Không kiểm tra được danh mục Country/City: {e}")
+
+        if canh_bao:
+            st.error("Không thực hiện dự đoán vì đầu vào cần được kiểm tra:")
+            for loi in canh_bao:
+                st.write("- " + loi)
+            st.stop()
+
         try:
             df = df[raw_columns]
 
@@ -541,34 +603,6 @@ with tab_du_doan:
             st.warning(
                 f"Chưa thể tính SHAP. Chi tiết lỗi: {e}"
             )
-
-        # ==============================
-        # CANH BAO DU LIEU
-        # ==============================
-
-        canh_bao = []
-
-        if Age > 100:
-            canh_bao.append("Tuổi vượt quá 100.")
-
-        if Total_Purchases < 0:
-            canh_bao.append("Tổng số lần mua không được âm.")
-
-        if not 0 <= Cart_Abandonment_Rate <= 100:
-            canh_bao.append("Tỷ lệ bỏ giỏ hàng nên nằm trong 0–100.")
-
-        if not 0 <= Discount_Usage_Rate <= 100:
-            canh_bao.append("Tỷ lệ sử dụng giảm giá nên nằm trong 0–100.")
-
-        if not 0 <= Returns_Rate <= 100:
-            canh_bao.append("Tỷ lệ trả hàng nên nằm trong 0–100.")
-
-        if canh_bao:
-            st.warning("Cần kiểm tra lại dữ liệu:")
-
-            for loi in canh_bao:
-                st.write("- " + loi)
-
 
 # ==============================
 # 8. MAN HINH CHIEN DICH GIU CHAN
